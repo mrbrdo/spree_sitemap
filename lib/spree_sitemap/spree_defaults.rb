@@ -10,7 +10,12 @@ module SpreeSitemap::SpreeDefaults
   end
 
   def store_locales
-    @@store_locales ||= Spree::Store.first.supported_locales_list
+    @@store_locales ||= begin
+      store = Spree::Store.first
+      supported = store.supported_locales_list
+      supported.delete(store.default_locale)
+      supported
+    end
   end
 
   def path_with_host(path)
@@ -19,29 +24,29 @@ module SpreeSitemap::SpreeDefaults
   end
 
   def add_login(options = {})
-    add(login_path(locale: Mobility.locale), options)
+    add(new_user_session_path, options)
   end
 
   def add_signup(options = {})
-    add(signup_path(locale: Mobility.locale), options)
+    add(new_user_registration_path, options)
   end
 
   def add_account(options = {})
-    add(account_path(locale: Mobility.locale), options)
+    add(account_path, options)
   end
 
   def add_password_reset(options = {})
-    add(new_spree_user_password_path(locale: Mobility.locale), options)
+    add(new_user_password_path, options)
   end
 
   def add_products(options = {})
     begin
-      active_products = Spree::Product.includes(:translations).select(:id, :slug, :updated_at).active.distinct
+      active_products = Spree::Product.includes(:translations).select("spree_products.id, spree_products.slug, spree_products.updated_at, spree_products.name, spree_products.slug").active.distinct
 
       @@product_idx ||= 1
       @@cur_product_id ||= 1
       if @@cur_product_id <= 1
-        add(products_path(locale: Mobility.locale), options.merge(lastmod: active_products.last_updated))
+        add(products_path, options.merge(lastmod: active_products.last_updated))
       end
 
       active_products.find_in_batches(batch_size: 2500, start: @@cur_product_id) do |products|
@@ -85,7 +90,7 @@ module SpreeSitemap::SpreeDefaults
       )
     end
 
-    add(product_path(product, locale: Mobility.locale), opts)
+    add(product_path(product, locale: nil), opts)
   end
 
   def add_pages(options = {})
@@ -119,7 +124,7 @@ module SpreeSitemap::SpreeDefaults
         )
       end
 
-      add(nested_taxons_path(t, locale: Mobility.locale), opts)
+      add(nested_taxons_path(t), opts)
     end
   end
 
